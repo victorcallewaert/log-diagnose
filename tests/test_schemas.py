@@ -39,3 +39,11 @@ def test_finding_without_evidence_is_rejected() -> None:
 
     with pytest.raises(ValidationError):
         Diagnosis.model_validate(payload)
+
+
+def test_unexpected_field_is_rejected() -> None:
+    payload = json.loads(json.dumps(VALID_DIAGNOSIS))
+    payload["confidence"] = "high"
+
+    with pytest.raises(ValidationError):
+        Diagnosis.model_validate(payload)

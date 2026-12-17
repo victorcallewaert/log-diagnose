@@ -1,10 +1,9 @@
 import json
-from typing import Any
 
-import httpx
 import pytest
 
-from log_diagnose.llm import DiagnosisError, OllamaClient
+from log_diagnose.backends import Message
+from log_diagnose.llm import DiagnosisError, diagnose
 
 VALID = json.dumps(
     {
@@ -12,52 +11,48 @@ VALID = json.dumps(
             {
                 "severity": "critical",
                 "summary": "Root filesystem remounted read-only",
-                "evidence": ["kernel: EXT4-fs error (device sda1): Detected aborted journal"],
+                "evidence": ["kernel: EXT4-fs (sda1): Remounting filesystem read-only"],
             }
         ],
         "probable_cause": "Filesystem errors forced a read-only remount.",
-        "suggested_commands": ["dmesg | tail -50", "sudo fsck /dev/sda1"],
+        "suggested_commands": ["dmesg | tail -50"],
     }
 )
 INVALID = json.dumps({"findings": [], "probable_cause": "missing commands"})
 
 
-def make_client(replies: list[str]) -> tuple[OllamaClient, list[dict[str, Any]]]:
-    """Return a client backed by a fake Ollama that answers with `replies` in order."""
-    calls: list[dict[str, Any]] = []
-    queue = iter(replies)
+class FakeBackend:
+    """Replies with canned answers and records every call."""
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        calls.append(json.loads(request.content))
-        return httpx.Response(200, json={"message": {"role": "assistant", "content": next(queue)}})
+    def __init__(self, replies: list[str]) -> None:
+        self._replies = iter(replies)
+        self.calls: list[list[Message]] = []
 
-    http = httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url="http://test")
-    return OllamaClient(http), calls
+    async def chat(self, system: str, messages: list[Message]) -> str:
+        self.calls.append(list(messages))
+        return next(self._replies)
 
 
 async def test_valid_output_is_returned_on_first_try() -> None:
-    client, calls = make_client([VALID])
+    backend = FakeBackend([VALID])
 
-    diagnosis = await client.diagnose("some logs")
+    diagnosis = await diagnose(backend, "some logs")
 
-    assert diagnosis.findings[0].summary == "Root filesystem remounted read-only"
-    assert len(calls) == 1
-    assert calls[0]["stream"] is False
-    assert "properties" in calls[0]["format"]
+    assert diagnosis.findings[0].severity == "critical"
+    assert len(backend.calls) == 1
 
 
 async def test_invalid_output_triggers_one_retry_with_the_error() -> None:
-    client, calls = make_client([INVALID, VALID])
+    backend = FakeBackend([INVALID, VALID])
 
-    diagnosis = await client.diagnose("some logs")
+    await diagnose(backend, "some logs")
 
-    assert diagnosis.probable_cause.startswith("Filesystem")
-    assert len(calls) == 2
-    assert "failed validation" in calls[1]["messages"][-1]["content"]
+    assert len(backend.calls) == 2
+    assert "failed validation" in backend.calls[1][-1]["content"]
 
 
 async def test_two_invalid_outputs_raise_diagnosis_error() -> None:
-    client, _ = make_client([INVALID, INVALID])
+    backend = FakeBackend([INVALID, INVALID])
 
     with pytest.raises(DiagnosisError):
-        await client.diagnose("some logs")
+        await diagnose(backend, "some logs")

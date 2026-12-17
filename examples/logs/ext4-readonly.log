@@ -1,0 +1,4 @@
+Dec 08 20:31:02 web01 kernel: EXT4-fs error (device sda1): ext4_journal_check_start: Detected aborted journal
+Dec 08 20:31:02 web01 kernel: EXT4-fs (sda1): Remounting filesystem read-only
+Dec 08 20:31:05 web01 nginx[812]: open() "/var/log/nginx/access.log" failed (30: Read-only file system)
+Dec 08 20:31:05 web01 systemd[1]: nginx.service: Main process exited, code=exited, status=1/FAILURE
