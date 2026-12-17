@@ -12,7 +12,9 @@ from log_diagnose.schemas import Diagnosis
 SYSTEM_PROMPT = (
     "You are a senior Linux SRE. Analyze the log excerpt and return a diagnosis "
     "as JSON matching the provided schema. Every finding must quote at least one "
-    "log line verbatim in 'evidence'. Never invent log lines."
+    "log line verbatim in 'evidence'. Never invent log lines. "
+    "Label each suggested command: read_only if it only inspects the system, "
+    "destructive if it changes anything."
 )
 
 
