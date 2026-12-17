@@ -5,19 +5,6 @@ import pytest
 from log_diagnose.backends import Message
 from log_diagnose.llm import DiagnosisError, diagnose
 
-VALID = json.dumps(
-    {
-        "findings": [
-            {
-                "severity": "critical",
-                "summary": "Root filesystem remounted read-only",
-                "evidence": ["kernel: EXT4-fs (sda1): Remounting filesystem read-only"],
-            }
-        ],
-        "probable_cause": "Filesystem errors forced a read-only remount.",
-        "suggested_commands": ["dmesg | tail -50"],
-    }
-)
 INVALID = json.dumps({"findings": [], "probable_cause": "missing commands"})
 
 
@@ -33,8 +20,8 @@ class FakeBackend:
         return next(self._replies)
 
 
-async def test_valid_output_is_returned_on_first_try() -> None:
-    backend = FakeBackend([VALID])
+async def test_valid_output_is_returned_on_first_try(valid_json: str) -> None:
+    backend = FakeBackend([valid_json])
 
     diagnosis = await diagnose(backend, "some logs")
 
@@ -42,8 +29,8 @@ async def test_valid_output_is_returned_on_first_try() -> None:
     assert len(backend.calls) == 1
 
 
-async def test_invalid_output_triggers_one_retry_with_the_error() -> None:
-    backend = FakeBackend([INVALID, VALID])
+async def test_invalid_output_triggers_one_retry_with_the_error(valid_json: str) -> None:
+    backend = FakeBackend([INVALID, valid_json])
 
     await diagnose(backend, "some logs")
 

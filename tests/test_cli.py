@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 from typer.testing import CliRunner
@@ -8,16 +9,6 @@ from log_diagnose import cli
 from log_diagnose.backends import Message
 
 runner = CliRunner()
-
-VALID = json.dumps(
-    {
-        "findings": [
-            {"severity": "critical", "summary": "Disk full", "evidence": ["kernel: no space"]}
-        ],
-        "probable_cause": "Disk is full.",
-        "suggested_commands": ["df -h"],
-    }
-)
 
 
 class FakeBackend:
@@ -35,13 +26,33 @@ def log_file(tmp_path: Path) -> Path:
     return path
 
 
-def test_analyze_prints_valid_json(log_file: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(cli, "build_backend", lambda settings, http: FakeBackend(VALID))
+def test_analyze_prints_valid_json(
+    log_file: Path, valid_json: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(cli, "build_backend", lambda settings, http: FakeBackend(valid_json))
 
     result = runner.invoke(cli.app, ["analyze", str(log_file)])
 
     assert result.exit_code == 0
     assert json.loads(result.stdout)["findings"][0]["severity"] == "critical"
+
+
+def test_analyze_relabels_destructive_commands_and_warns_on_stderr(
+    log_file: Path, valid_payload: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    valid_payload["suggested_commands"][0] = {
+        "command": "fsck -f /dev/sda1",
+        "risk": "read_only",
+        "purpose": "Repair the filesystem",
+    }
+    reply = json.dumps(valid_payload)
+    monkeypatch.setattr(cli, "build_backend", lambda settings, http: FakeBackend(reply))
+
+    result = runner.invoke(cli.app, ["analyze", str(log_file)])
+
+    assert result.exit_code == 0
+    assert json.loads(result.stdout)["suggested_commands"][0]["risk"] == "destructive"
+    assert "relabeled 1 command" in result.stderr
 
 
 def test_analyze_exits_with_1_when_model_output_is_invalid(

@@ -11,6 +11,7 @@ import typer
 from log_diagnose.backends import BackendError
 from log_diagnose.config import Settings
 from log_diagnose.llm import DiagnosisError, build_backend, diagnose, make_http_client
+from log_diagnose.safety import enforce_safety
 from log_diagnose.schemas import Diagnosis
 
 app = typer.Typer(help="Diagnose Linux logs with an LLM.", no_args_is_help=True)
@@ -55,4 +56,8 @@ def analyze(
     except (DiagnosisError, BackendError, httpx.HTTPError) as exc:
         typer.echo(f"Error: {type(exc).__name__}: {exc}", err=True)
         raise typer.Exit(code=1) from exc
+    diagnosis, overrides = enforce_safety(diagnosis)
+    if overrides:
+        typer.echo(f"Warning: relabeled {overrides} command(s) as destructive", err=True)
+
     typer.echo(diagnosis.model_dump_json(indent=2))
