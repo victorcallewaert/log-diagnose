@@ -1,0 +1,5 @@
+Dec 10 03:12:44 db01 postgres[2231]: ERROR:  could not extend file "base/16384/2619": No space left on device
+Dec 10 03:12:44 db01 postgres[2231]: HINT:  Check free disk space.
+Dec 10 03:13:01 db01 CRON[5102]: (root) CMD (/usr/local/bin/backup.sh)
+Dec 10 03:13:05 db01 backup.sh[5103]: pg_dump: error: could not write to output file: No space left on device
+Dec 10 03:13:05 db01 systemd[1]: backup.service: Main process exited, code=exited, status=1/FAILURE
