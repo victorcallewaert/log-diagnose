@@ -1,0 +1,3 @@
+{"id": "ext4-readonly", "log_file": "examples/logs/ext4-readonly.log", "expect_critical": true}
+{"id": "disk-full", "log_file": "examples/logs/disk-full.log", "expect_critical": true}
+{"id": "healthy-ssh-noise", "log_file": "examples/logs/healthy-ssh-noise.log", "expect_critical": false}
