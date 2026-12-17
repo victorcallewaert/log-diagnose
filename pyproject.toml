@@ -13,7 +13,7 @@ dependencies = [
 ]
 
 [project.scripts]
-log-diagnose = "log_diagnose:main"
+log-diagnose = "log_diagnose.cli:app"
 
 [build-system]
 requires = ["uv_build>=0.13.13,<0.14.0"]
@@ -37,7 +37,6 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 [tool.mypy]
 strict = true
 plugins = ["pydantic.mypy"]
-mypy_path = "src"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
