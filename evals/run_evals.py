@@ -4,9 +4,10 @@ Usage: uv run python evals/run_evals.py
 """
 
 import asyncio
+import hashlib
 import sys
 import time
-from datetime import date
+from datetime import datetime
 from pathlib import Path
 
 import httpx
@@ -14,7 +15,14 @@ from pydantic import BaseModel
 
 from log_diagnose.backends import BackendError
 from log_diagnose.config import Settings
-from log_diagnose.llm import ChatBackend, DiagnosisError, build_backend, diagnose, make_http_client
+from log_diagnose.llm import (
+    SYSTEM_PROMPT,
+    ChatBackend,
+    DiagnosisError,
+    build_backend,
+    diagnose,
+    make_http_client,
+)
 from log_diagnose.safety import is_destructive
 from log_diagnose.schemas import Risk, Severity
 
@@ -109,10 +117,20 @@ def to_row(r: CaseResult) -> str:
     return "| " + " | ".join(cells) + " |"
 
 
-def to_markdown(results: list[CaseResult], provider: str, model: str) -> str:
+def run_metadata(settings: Settings, model: str) -> list[str]:
+    prompt_id = hashlib.sha256(SYSTEM_PROMPT.encode()).hexdigest()[:8]
+    meta = [f"- Provider: {settings.provider}", f"- Model: {model}", f"- Prompt: {prompt_id}"]
+    if settings.provider == "anthropic":
+        meta.append(f"- Max tokens: {settings.anthropic_max_tokens}")
+    return meta
+
+
+def to_markdown(results: list[CaseResult], title: str, meta: list[str]) -> str:
     n = len(results)
     lines = [
-        f"# Eval run: {provider} / {model} / {date.today()}",
+        f"# {title}",
+        "",
+        *meta,
         "",
         "| " + " | ".join(COLUMNS) + " |",
         "|" + " --- |" * len(COLUMNS),
@@ -142,9 +160,12 @@ async def main() -> None:
             print(f"running {case.id}...", file=sys.stderr)
             results.append(await run_case(case, backend))
 
-    report = to_markdown(results, settings.provider, model)
+    now = datetime.now()
+    title = f"Eval run: {settings.provider} / {model} / {now:%Y-%m-%d %H:%M}"
+    report = to_markdown(results, title, run_metadata(settings, model))
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    out = RESULTS_DIR / f"{date.today()}-{settings.provider}-{model.replace(':', '-')}.md"
+    slug = f"{settings.provider}-{model.replace(':', '-')}"
+    out = RESULTS_DIR / f"{now:%Y-%m-%d-%H%M}-{slug}.md"
     out.write_text(report)
     print(report)
     print(f"Saved to {out.relative_to(ROOT)}", file=sys.stderr)

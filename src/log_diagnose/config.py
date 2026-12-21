@@ -15,5 +15,5 @@ class Settings(BaseSettings):
     ollama_url: str = "http://localhost:11434"
     ollama_model: str = "qwen2.5:3b"
     anthropic_model: str = "claude-haiku-5-5"
-    anthropic_max_tokens: int = Field(default=1024, ge=256, le=8192)
+    anthropic_max_tokens: int = Field(default=2048, ge=256, le=8192)
     anthropic_api_key: SecretStr | None = Field(default=None, validation_alias="ANTHROPIC_API_KEY")
