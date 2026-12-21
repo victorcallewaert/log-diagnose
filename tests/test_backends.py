@@ -2,8 +2,9 @@ import json
 from typing import Any
 
 import httpx
+import pytest
 
-from log_diagnose.backends import AnthropicBackend, OllamaBackend
+from log_diagnose.backends import AnthropicBackend, BackendError, OllamaBackend
 
 
 def recording_client(reply: dict[str, Any]) -> tuple[httpx.AsyncClient, list[httpx.Request]]:
@@ -40,3 +41,15 @@ async def test_anthropic_sends_auth_header_and_clean_schema() -> None:
     assert requests[0].headers["x-api-key"] == "fake-key"
     assert body["system"] == "be an SRE"
     assert "maxLength" not in json.dumps(body["output_config"])
+
+
+async def test_anthropic_truncated_response_raises_with_its_tail() -> None:
+    reply = {
+        "content": [{"type": "text", "text": '{"findings": [{"severity": "info", "summ'}],
+        "stop_reason": "max_tokens",
+    }
+    http, _ = recording_client(reply)
+    backend = AnthropicBackend(http, api_key="fake-key", model="claude-haiku-5-5")
+
+    with pytest.raises(BackendError, match="max_tokens.*summ"):
+        await backend.chat("be an SRE", [{"role": "user", "content": "logs"}])

@@ -42,7 +42,10 @@ def build_backend(settings: Settings, http: httpx.AsyncClient) -> ChatBackend:
         if settings.anthropic_api_key is None:
             raise DiagnosisError("ANTHROPIC_API_KEY is not set")
         return AnthropicBackend(
-            http, settings.anthropic_api_key.get_secret_value(), settings.anthropic_model
+            http,
+            settings.anthropic_api_key.get_secret_value(),
+            settings.anthropic_model,
+            settings.anthropic_max_tokens,
         )
     return OllamaBackend(http, settings.ollama_url, settings.ollama_model)
 

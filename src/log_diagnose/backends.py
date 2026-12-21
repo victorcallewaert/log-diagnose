@@ -53,10 +53,13 @@ class OllamaBackend:
 class AnthropicBackend:
     """Claude via the Messages API with JSON structured outputs."""
 
-    def __init__(self, http: httpx.AsyncClient, api_key: str, model: str) -> None:
+    def __init__(
+        self, http: httpx.AsyncClient, api_key: str, model: str, max_tokens: int = 1024
+    ) -> None:
         self._http = http
         self._api_key = api_key
         self._model = model
+        self._max_tokens = max_tokens
 
     async def chat(self, system: str, messages: list[Message]) -> str:
         schema = strip_keys(Diagnosis.model_json_schema(), UNSUPPORTED_BY_ANTHROPIC)
@@ -65,7 +68,7 @@ class AnthropicBackend:
             headers={"x-api-key": self._api_key, "anthropic-version": ANTHROPIC_VERSION},
             json={
                 "model": self._model,
-                "max_tokens": 1024,
+                "max_tokens": self._max_tokens,
                 "system": system,
                 "messages": messages,
                 "output_config": {"format": {"type": "json_schema", "schema": schema}},
@@ -73,7 +76,10 @@ class AnthropicBackend:
         )
         response.raise_for_status()
         data = response.json()
+        text = "".join(block["text"] for block in data["content"] if block["type"] == "text")
         if data["stop_reason"] in {"max_tokens", "refusal"}:
-            raise BackendError(f"Unusable response, stop_reason={data['stop_reason']}")
-        text: str = next(block["text"] for block in data["content"] if block["type"] == "text")
+            raise BackendError(
+                f"Unusable response, stop_reason={data['stop_reason']}, "
+                f"{len(text)} chars, ends with: {text[-300:]!r}"
+            )
         return text
